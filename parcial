@@ -1,0 +1,71 @@
+import sys, re
+from sympy import sympify, I, pi, E, log, sin, cos, tan, sqrt, simplify, nsimplify, Symbol
+
+# Permitir números enormes
+sys.set_int_max_str_digits(0)
+
+def normalize(expr: str) -> str:
+    expr = expr.strip().replace(",", ".")
+    expr = expr.replace("^", "**")
+    expr = expr.replace("π", "pi")
+    expr = expr.replace("√", "sqrt")
+    expr = expr.replace("i", "I")
+
+    # Manejar Euler: e → E
+    expr = re.sub(r"(?<![A-Za-z0-9_])e(?![A-Za-z0-9_])", "E", expr)   # e solo
+    expr = re.sub(r"e(\d+)", r"E*\1", expr)  # e3 -> E*3
+
+    # Funciones sin paréntesis → agrega paréntesis
+    funcs = ["log", "ln", "sin", "sen", "cos", "tan", "tg", "sqrt"]
+    for f in funcs:
+        expr = re.sub(rf"{f}(\d+)", rf"{f}(\1)", expr)
+
+    return expr
+
+def build_tree(op, left, right):
+    return f"({left} {op} {right})"
+
+def operaciones_unificadas():
+    n1 = normalize(input("Introduce el primer número/expresión: "))
+    n2 = normalize(input("Introduce el segundo número/expresión: "))
+
+    print(f"\nnum1 procesado: {n1}\nnum2 procesado: {n2}\n")
+
+    locals_map = {
+        "I": I, "pi": pi, "E": E,
+        "log": log, "ln": log,
+        "sin": sin, "sen": sin,
+        "cos": cos, "tan": tan, "tg": tan,
+        "sqrt": sqrt,
+        "LOG_SYM": Symbol('log'),
+        "LN_SYM": Symbol('ln'),
+    }
+
+    try:
+        expr1, expr2 = [sympify(x, locals=locals_map) for x in (n1, n2)]
+
+        if expr1.is_number: expr1 = nsimplify(expr1, rational=True)
+        if expr2.is_number: expr2 = nsimplify(expr2, rational=True)
+
+        operaciones = {
+            "Suma": (expr1 + expr2, build_tree("+", expr1, expr2)),
+            "Resta": (expr1 - expr2, build_tree("-", expr1, expr2)),
+            "Multiplicación": (expr1 * expr2, build_tree("*", expr1, expr2)),
+            "División": ("Indefinido (división por cero)", None) if expr2 == 0 else (expr1 / expr2, build_tree("/", expr1, expr2))
+        }
+
+        for nombre, (expr, arbol) in operaciones.items():
+            if isinstance(expr, str):  # división por cero
+                print(f"{nombre}: {expr}\n")
+            else:
+                simplificado = simplify(expr)
+                aproximado = simplificado.evalf()
+                print(f"{nombre} (árbol): {arbol}")
+                print(f"{nombre} (simbólico): {simplificado}")
+                print(f"{nombre} (numérico): {aproximado}\n")
+
+    except Exception as e:
+        print(f"Error al procesar los números: {e}")
+
+if __name__ == "__main__":
+    operaciones_unificadas()
